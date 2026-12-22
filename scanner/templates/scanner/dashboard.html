@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReconStudio | VAPT Reconnaissance</title>
+<style>
+:root{--bg:#0a0e14;--panel:#0f141d;--panel2:#131a25;--line:#1e2736;--line2:#2b384c;--text:#e6ecf5;--mute:#8592a6;--accent:#5eead4;--warn:#fbbf24;--ok:#34d399}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+button{border:0;cursor:pointer;font:inherit;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:10;background:rgba(10,14,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1500px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:20px}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.brand span{color:var(--accent)}
+.target{flex:1;display:flex;gap:10px;max-width:760px}
+.target input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line2);color:var(--text);padding:11px 14px;border-radius:9px;font-size:14px}
+.target input:focus{border-color:var(--accent);outline:none}
+.scan-btn{background:var(--accent);color:#06100f;padding:0 22px;border-radius:9px}
+.scan-btn:hover{opacity:.9}
+.status{font-size:12px;color:#7dd3fc;background:#0c1822;border:1px solid #173344;padding:6px 12px;border-radius:20px;white-space:nowrap}
+
+/* shell */
+.shell{max-width:1500px;margin:auto;padding:24px;display:grid;grid-template-columns:260px 1fr;gap:24px;align-items:start}
+.rail{position:sticky;top:78px;display:flex;flex-direction:column;gap:10px}
+.rail h2{margin:0 0 2px}
+.module{display:grid;grid-template-columns:36px 1fr;gap:2px 12px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--text)}
+.module:hover{border-color:var(--accent)}
+.module .ic{grid-row:span 2;font-size:22px;width:36px;height:36px;display:grid;place-items:center;background:var(--panel2);border-radius:9px}
+.module b{font-size:14px}
+.module small{color:var(--mute);font-weight:400;font-size:12px;line-height:1.4}
+.hint{color:var(--mute);font-size:12px;padding:6px 2px}
+
+/* hero + section titles */
+.hero h1{font-size:34px;letter-spacing:-.5px;margin-bottom:6px}
+.hero p{color:var(--mute);font-size:15px;max-width:70ch}
+.section-title{font-size:18px;margin-top:6px}
+.module small{display:block}
+
+/* work area */
+.work{display:flex;flex-direction:column;gap:18px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.stat-label{color:var(--mute);font-size:12px;margin-bottom:4px}
+.stat-value{font-size:22px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.panel-h h3{font-size:15px}
+.result-row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:10px 0}
+.result-row:last-child{border-bottom:0}
+.result-label{color:var(--mute)}
+.result-value{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.finding{padding:11px 13px;border-radius:9px;margin-bottom:9px;background:var(--panel2);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.finding:last-child{margin-bottom:0}
+.finding.warning{border-left:3px solid var(--warn)}
+.finding.safe{border-left:3px solid var(--ok)}
+.scroll{max-height:420px;overflow:auto}
+.ai-btn{background:var(--panel2);color:var(--accent);border:1px solid #29404a;padding:8px 14px;border-radius:8px;font-size:13px}
+.ai-btn:hover{border-color:var(--accent)}
+.ai-output{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:16px;color:#b6c1d1;line-height:1.7;white-space:pre-wrap;min-height:110px}
+details.panel summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.panel summary::-webkit-details-marker{display:none}
+details.panel[open] summary{margin-bottom:14px}
+footer{padding:10px 0 30px;text-align:center;color:#596579;font-size:12px}
+
+@media(max-width:1100px){.shell{grid-template-columns:1fr}.rail{position:static;display:grid;grid-template-columns:repeat(2,1fr)}.rail h2,.hint{grid-column:1/-1}}
+@media(max-width:800px){.bar-in{flex-wrap:wrap;padding:12px 16px}.target{order:3;flex-basis:100%;max-width:none}.status{display:none}.shell{padding:16px}.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.rail{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">Recon<span>Studio</span></div>
+    <div class="target">
+      <input type="text" id="target" placeholder="Target URL, e.g. https://example.com" aria-label="Target URL">
+      <button class="scan-btn" onclick="startScan()">Start recon</button>
+    </div>
+    <div class="status">● VAPT lab · authorized targets only</div>
+  </div>
+</header>
+
+<div class="shell">
+
+  <aside class="rail">
+    <h2 class="section-title">Recon Modules</h2>
+    <button class="module" onclick="runHeaders()"><span class="ic">🛡️</span><b>Security Headers</b><small>Check important HTTP security headers and identify missing protections.</small></button>
+    <button class="module" onclick="runSubdomains()"><span class="ic">🌐</span><b>Subdomains</b><small>Discover common subdomains associated with the target domain.</small></button>
+    <button class="module" onclick="runPorts()"><span class="ic">🔌</span><b>Ports &amp; Services</b><small>Check common TCP ports and identify potentially exposed services.</small></button>
+    <button class="module" onclick="runTechnologies()"><span class="ic">⚙️</span><b>Technologies</b><small>Detect common web technologies, frameworks and server information.</small></button>
+    <p class="hint">Enter a target above, then run any module. Each module can run on its own.</p>
+  </aside>
+
+  <main class="work">
+
+    <section class="hero">
+      <h1>Security Reconnaissance</h1>
+      <p>Perform initial reconnaissance and analyze the security posture of an authorized target.</p>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="stat-label">Resolved IP</div><div class="stat-value" id="ipValue">—</div></div>
+      <div class="stat"><div class="stat-label">HTTP status</div><div class="stat-value" id="statusValue">—</div></div>
+      <div class="stat"><div class="stat-label">Missing headers</div><div class="stat-value" id="findingValue">—</div></div>
+      <div class="stat"><div class="stat-label">HTTPS</div><div class="stat-value" id="httpsValue">—</div></div>
+    </section>
+
+    <h2 class="section-title">Recon Results</h2>
+
+    <section class="grid2">
+      <div class="panel">
+        <div class="panel-h"><h3>Initial recon</h3></div>
+        <div class="result-row"><span class="result-label">Target</span><span class="result-value" id="targetResult">—</span></div>
+        <div class="result-row"><span class="result-label">IP address</span><span class="result-value" id="ipResult">—</span></div>
+        <div class="result-row"><span class="result-label">HTTP status</span><span class="result-value" id="statusResult">—</span></div>
+        <div class="result-row"><span class="result-label">Server</span><span class="result-value" id="serverResult">—</span></div>
+        <div class="result-row"><span class="result-label">Response time</span><span class="result-value" id="timeResult">—</span></div>
+        <div class="result-row"><span class="result-label">Content type</span><span class="result-value" id="contentResult">—</span></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Header findings</h3></div>
+        <div id="headerFindings" class="scroll"><div class="finding safe">Run the initial scan to analyze security headers.</div></div>
+      </div>
+    </section>
+
+    <section class="panel" id="nmapResultsPanel">
+      <div class="panel-h"><h3>Nmap port scan</h3><span id="nmapScanBadge" class="status">Not scanned yet</span></div>
+      <div id="portResults" aria-live="polite"><div class="finding safe">Run the Ports &amp; services module to display Nmap results.</div></div>
+    </section>
+
+    <details class="panel" id="portHistoryPanel">
+      <summary>Nmap scan history <button class="ai-btn" type="button" onclick="event.preventDefault();clearPortHistory()">Clear history</button></summary>
+      <p style="color:var(--mute);font-size:13px;margin-bottom:12px">Recent scans saved in this browser (up to 20).</p>
+      <div id="portHistory" aria-live="polite"><div class="finding safe">No saved Nmap scans yet.</div></div>
+    </details>
+
+    <section class="grid2">
+      <div class="panel">
+        <div class="panel-h"><h3>Technology detection</h3></div>
+        <div id="technologyResults" class="scroll" aria-live="polite"><div class="finding safe">Run the Technologies module to detect server and framework information.</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Subdomains</h3></div>
+        <div id="subdomainResults" class="scroll"><div class="finding safe">Run the Subdomains module to discover common subdomains.</div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h"><h3>AI security assistant</h3><button class="ai-btn" onclick="generateAI()">Analyze with AI</button></div>
+      <div class="ai-output" id="aiOutput">AI analysis will appear here after reconnaissance.</div>
+    </section>
+
+    <footer>ReconStudio · VAPT Reconnaissance Platform</footer>
+  </main>
+</div>
+
+<script>
+let lastScan = null;
+const $ = id => document.getElementById(id);
+const HKEY = "reconstudio_nmap_history";
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderPortHistory();
+  $("target").addEventListener("keydown", e => { if (e.key === "Enter") startScan(); });
+});
+
+function getCookie(name) {
+  if (!document.cookie) return null;
+  for (let c of document.cookie.split(";")) {
+    c = c.trim();
+    if (c.startsWith(name + "=")) return decodeURIComponent(c.substring(name.length + 1));
+  }
+  return null;
+}
+
+function escapeHtml(v) {
+  return String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+    body: JSON.stringify(body)
+  });
+  const data = await r.json();
+  if (!r.ok || data.success === false) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+/* INITIAL RECON */
+async function startScan() {
+  const target = $("target").value.trim();
+  if (!target) { alert("Please enter a target."); return; }
+  $("ipValue").textContent = "Scanning...";
+  $("statusValue").textContent = "Scanning...";
+  $("findingValue").textContent = "—";
+  $("httpsValue").textContent = "—";
+  try {
+    const data = await post("/api/assess/", { target });
+    lastScan = data;
+    const ips = data.ips || [];
+    const missing = data.missing_security_headers || [];
+    $("ipValue").textContent = ips.length ? ips[0] : "—";
+    $("statusValue").textContent = data.status_code ?? "—";
+    $("findingValue").textContent = missing.length;
+    $("httpsValue").textContent = data.https ? "YES" : "NO";
+    $("targetResult").textContent = data.target || target;
+    $("ipResult").textContent = ips.length ? ips.join(", ") : "—";
+    $("statusResult").textContent = data.status_code ?? "—";
+    $("serverResult").textContent = data.server || "—";
+    $("timeResult").textContent = data.response_time_ms !== undefined ? data.response_time_ms + " ms" : "—";
+    $("contentResult").textContent = data.content_type || "—";
+    renderHeaders(missing);
+  } catch (e) {
+    alert(e.message);
+    console.error(e);
+  }
+}
+
+async function runHeaders() { await startScan(); }
+
+/* SUBDOMAINS */
+async function runSubdomains() {
+  const target = $("target").value.trim();
+  const out = $("subdomainResults");
+  if (!target) { alert("Enter a target first."); return; }
+  out.innerHTML = '<div class="finding safe">Discovering subdomains...</div>';
+  try {
+    const data = await post("/api/subdomains/", { target });
+    out.innerHTML = "";
+    const subs = Array.isArray(data.subdomains) ? data.subdomains : [];
+    if (!subs.length) {
+      out.innerHTML = `<div class="finding safe">No common subdomains discovered for <strong>${escapeHtml(data.target || target)}</strong>.</div>`;
+      return;
+    }
+    out.appendChild(el("div", "finding safe", `Found ${subs.length} common subdomain(s).`));
+    subs.forEach(item => {
+      const row = el("div", "finding warning");
+      row.appendChild(el("strong", "", item.subdomain || "Unknown subdomain"));
+      row.appendChild(el("span", "", ` — ${item.ip || "IP unavailable"}`));
+      out.appendChild(row);
+    });
+  } catch (e) {
+    out.innerHTML = `<div class="finding warning">Subdomain scan failed: ${escapeHtml(e.message)}</div>`;
+    console.error("Subdomain scan error:", e);
+  }
+}
+
+/* PORT SCAN */
+async function runPorts() {
+  const target = $("target").value.trim();
+  const out = $("portResults");
+  const badge = $("nmapScanBadge");
+  if (!target) { alert("Enter a target first."); return; }
+  badge.textContent = "Scanning...";
+  out.innerHTML = '<div class="finding safe">Running Nmap aggressive scan. This may take a minute or longer...</div>';
+  try {
+    const data = await post("/api/ports/", { target });
+    const open = Array.isArray(data.open_ports) ? data.open_ports : [];
+    const entry = {
+      target: data.target || target,
+      ip: data.ip || "",
+      scan_type: data.scan_type || "Nmap",
+      scanned_ports: data.scanned_ports ?? null,
+      open_ports: open,
+      count: data.count ?? open.length,
+      os_matches: Array.isArray(data.os_matches) ? data.os_matches : [],
+      nmap_version: data.nmap_version || "",
+      scanned_at: new Date().toISOString()
+    };
+    try {
+      const history = loadHistory();
+      history.unshift(entry);
+      localStorage.setItem(HKEY, JSON.stringify(history.slice(0, 20)));
+      renderPortHistory();
+    } catch (se) { console.warn("Could not save Nmap history in this browser:", se); }
+    renderPortScan(entry);
+    badge.textContent = "Scan complete";
+  } catch (e) {
+    badge.textContent = "Scan failed";
+    out.innerHTML = "";
+    out.appendChild(el("div", "finding warning", `Nmap scan failed: ${e.message}`));
+    console.error("Nmap port scan error:", e);
+  }
+}
+
+function loadHistory() {
+  try {
+    const s = JSON.parse(localStorage.getItem(HKEY) || "[]");
+    return Array.isArray(s) ? s : [];
+  } catch (e) { return []; }
+}
+
+function renderPortScan(scan) {
+  const out = $("portResults");
+  out.innerHTML = "";
+  const ports = Array.isArray(scan.open_ports) ? scan.open_ports : [];
+  out.appendChild(el("div", "finding safe",
+    `Scan completed for ${scan.target || "Unknown target"}. Type: ${scan.scan_type || "Nmap"}. Ports scanned: ${scan.scanned_ports ?? "N/A"}. Open ports: ${scan.count ?? ports.length}.`));
+  if (!ports.length) out.appendChild(el("div", "finding safe", "No open ports were reported by the scan."));
+
+  if (ports.length) {
+    const grid = el("div");
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:9px";
+    ports.forEach(p => {
+      const card = el("div", "finding warning");
+      card.style.marginBottom = "0";
+      card.appendChild(el("strong", "", `Port ${p.port ?? "Unknown"} / ${p.protocol || "TCP"}`));
+      [`Service: ${p.service || "Unknown"}`, `Version: ${p.version || "Not detected"}`, `State: ${p.state || "open"}`]
+        .forEach(t => card.appendChild(el("div", "", t)));
+      grid.appendChild(card);
+    });
+    out.appendChild(grid);
+  }
+
+  const osCard = el("div", "finding");
+  osCard.appendChild(el("strong", "", "OS detection (guess)"));
+  const os = Array.isArray(scan.os_matches) ? scan.os_matches : [];
+  osCard.appendChild(el("div", "", os.length
+    ? os.map(o => `${o.name || "Unknown OS"} — Accuracy: ${o.accuracy ?? "N/A"}%`).join("; ")
+    : "No OS match reported. Proxy/firewall hosts may prevent reliable OS detection."));
+  out.appendChild(osCard);
+
+  out.appendChild(el("div", "finding",
+    `Target IP: ${scan.ip || "Not reported"} · Nmap version: ${scan.nmap_version || "Unknown"} · Scanned at: ${scan.scanned_at ? new Date(scan.scanned_at).toLocaleString() : "Unknown"}`));
+}
+
+function renderPortHistory() {
+  const box = $("portHistory");
+  if (!box) return;
+  const history = loadHistory();
+  box.innerHTML = "";
+  if (!history.length) { box.appendChild(el("div", "finding safe", "No saved Nmap scans yet.")); return; }
+
+  history.forEach((scan, index) => {
+    const card = el("div", "finding");
+    card.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px";
+    const details = el("div");
+    details.style.cssText = "flex:1;min-width:220px";
+    details.appendChild(el("strong", "", scan.target || "Unknown target"));
+    const d = scan.scanned_at ? new Date(scan.scanned_at) : null;
+    details.appendChild(el("div", "",
+      `${d && !Number.isNaN(d.getTime()) ? d.toLocaleString() : "Time unknown"} · ${scan.count ?? (scan.open_ports || []).length} open port(s) · ${scan.scan_type || "Nmap"} · Nmap ${scan.nmap_version || "unknown"}`));
+    const ports = el("div", "", (Array.isArray(scan.open_ports) ? scan.open_ports : []).map(p => `${p.port}/${p.protocol || "TCP"}`).join(", ") || "No open ports reported");
+    ports.style.color = "var(--mute)";
+    details.appendChild(ports);
+
+    const actions = el("div");
+    actions.style.cssText = "display:flex;gap:8px";
+    const view = el("button", "ai-btn", "View");
+    view.type = "button";
+    view.addEventListener("click", () => {
+      renderPortScan(scan);
+      $("nmapScanBadge").textContent = "Viewing saved scan";
+      $("nmapResultsPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    const del = el("button", "ai-btn", "Delete");
+    del.type = "button";
+    del.addEventListener("click", () => {
+      const latest = loadHistory();
+      latest.splice(index, 1);
+      localStorage.setItem(HKEY, JSON.stringify(latest));
+      renderPortHistory();
+    });
+    actions.appendChild(view);
+    actions.appendChild(del);
+    card.appendChild(details);
+    card.appendChild(actions);
+    box.appendChild(card);
+  });
+}
+
+function clearPortHistory() {
+  if (!confirm("Clear all saved Nmap scan history from this browser?")) return;
+  localStorage.removeItem(HKEY);
+  renderPortHistory();
+}
+
+/* TECHNOLOGIES */
+async function runTechnologies() {
+  const target = $("target").value.trim();
+  const out = $("technologyResults");
+  if (!target) { alert("Enter a target first."); return; }
+  out.innerHTML = '<div class="finding safe">Fingerprinting analytics, security, frameworks, CMS, runtimes, CDN, metadata, and script references...</div>';
+  try {
+    const data = await post("/api/technologies/", { target });
+    out.innerHTML = "";
+    out.appendChild(el("div", "finding safe",
+      `Scan complete: ${data.target || target} · HTTP ${data.status ?? "Unknown"} · ${data.count ?? 0} technology indicator(s)`));
+    if (data.final_url && data.final_url !== data.target)
+      out.appendChild(el("div", "finding", `Final URL after redirects: ${data.final_url}`));
+
+    const techs = Array.isArray(data.technologies) ? data.technologies : [];
+    if (!techs.length) {
+      out.appendChild(el("div", "finding safe", "No matching fingerprints were found in the accessible response. Some technologies may be hidden or require browser-side JavaScript to detect."));
+    } else {
+      const grouped = {};
+      techs.forEach(t => (grouped[t.category || "Other"] ||= []).push(t));
+      Object.entries(grouped).forEach(([cat, items]) => {
+        const h = el("h4", "", `${cat} (${items.length})`);
+        h.style.cssText = "margin:14px 0 8px;color:var(--accent)";
+        out.appendChild(h);
+        items.forEach(t => {
+          const card = el("div", "finding warning");
+          const row = el("div");
+          row.style.cssText = "display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px";
+          row.appendChild(el("strong", "", t.name || "Unknown technology"));
+          const conf = el("span", "", `${t.confidence || "Unrated"} confidence`);
+          conf.style.cssText = "color:var(--mute);font-size:12px";
+          row.appendChild(conf);
+          const ver = el("div", "", t.version ? `Version: ${t.version}` : "Version: Not exposed / not detected");
+          ver.style.cssText = `margin-top:5px;color:${t.version ? "var(--accent)" : "var(--mute)"}`;
+          const src = el("div", "", `Evidence: ${t.source || "Fingerprint match"}`);
+          src.style.marginTop = "3px";
+          card.append(row, ver, src);
+          out.appendChild(card);
+        });
+      });
+    }
+    if (data.content_type) out.appendChild(el("div", "finding", `Content-Type: ${data.content_type}`));
+    if (data.note) out.appendChild(el("div", "finding", data.note));
+  } catch (e) {
+    out.innerHTML = "";
+    out.appendChild(el("div", "finding warning", `Technology scan failed: ${e.message}`));
+    console.error("Technology scan error:", e);
+  }
+}
+
+/* HEADERS */
+function renderHeaders(missing) {
+  const box = $("headerFindings");
+  if (!missing.length) {
+    box.innerHTML = '<div class="finding safe">All checked security headers are present.</div>';
+    return;
+  }
+  box.innerHTML = missing.map(h =>
+    `<div class="finding warning">Missing security header: <strong>${escapeHtml(h)}</strong></div>`).join("");
+}
+
+/* AI */
+async function generateAI() {
+  const out = $("aiOutput");
+  const target = ($("target")?.value || "").trim();
+  if (!target) {
+    out.textContent = "Enter a target URL first, then run reconnaissance.";
+    $("target")?.focus();
+    return;
+  }
+  const assessment = lastScan && typeof lastScan === "object" ? lastScan : {};
+  const findings = Array.isArray(assessment.missing_security_headers) ? assessment.missing_security_headers : [];
+  out.textContent = "AI is analyzing the reconnaissance results...";
+  try {
+    const data = await post("/api/ai/analyze/", { target: assessment.target || target, findings, assessment });
+    out.textContent = data.analysis || "No AI analysis returned.";
+  } catch (e) {
+    out.textContent = "AI error: " + e.message;
+    console.error("AI analysis error:", e);
+  }
+}
+</script>
+</body>
+</html>
